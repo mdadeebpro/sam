@@ -59,8 +59,8 @@ if ($action == 'add_to_cart') {
 if ($action == 'get_cart') {
     // تمت إضافة c.size للاستعلام
     $stmt = $pdo->prepare("
-        SELECT c.id as cart_id, c.qty, c.size, p.id as pid, p.name, p.price, p.discount_price, p.image, p.description 
-        FROM cart c JOIN products p ON c.product_id = p.id 
+        SELECT c.id as cart_id, c.qty, c.size, p.id as pid, p.name, p.price, p.discount_price, p.image, p.description
+        FROM cart c JOIN products p ON c.product_id = p.id
         WHERE c.session_id = ?");
     $stmt->execute([$user_session]);
     $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -77,14 +77,17 @@ if ($action == 'remove_from_cart') {
 
 // --- إتمام الشراء (Checkout) ---
 if ($action == 'checkout') {
-    $name = $_POST['name'];
-    
+    $name = htmlspecialchars($_POST['name']);
+    $phone = htmlspecialchars($_POST['phone']);
+    $address = htmlspecialchars($_POST['address']);
+    $notes = htmlspecialchars($_POST['notes']);
+
     $pdo->beginTransaction();
     try {
         // 1. حساب الإجمالي
         $total = 0;
-        $stmt = $pdo->prepare("SELECT c.product_id, c.qty, p.name, c.size, p.price, p.discount_price 
-                               FROM cart c JOIN products p ON c.product_id = p.id 
+        $stmt = $pdo->prepare("SELECT c.product_id, c.qty, p.name, c.size, p.price, p.discount_price
+                               FROM cart c JOIN products p ON c.product_id = p.id
                                WHERE c.session_id = ?");
         $stmt->execute([$user_session]);
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -97,10 +100,6 @@ if ($action == 'checkout') {
         }
 
         $invCode = date('Y') . rand(10000, 99999);
-        // استقبال المتغيرات الجديدة
-        $phone = $_POST['phone'];
-        $address = $_POST['address'];
-        $notes = $_POST['notes'];
 
         // الاستعلام المحدث
         $ordSql = "INSERT INTO orders (invoice_code, customer_name, customer_phone, address, notes, total_amount) VALUES (?, ?, ?, ?, ?, ?)";
@@ -110,7 +109,7 @@ if ($action == 'checkout') {
         // 3. حفظ تفاصيل المنتجات وخصم الكمية
         foreach ($items as $item) {
             $finalPrice = $item['discount_price'] ? $item['discount_price'] : $item['price'];
-            
+
             // إضافة لجدول order_items
             $itemSql = "INSERT INTO order_items (order_id, product_name, price, qty, size) VALUES (?, ?, ?, ?, ?)";
             $pdo->prepare($itemSql)->execute([$orderId, $item['name'], $finalPrice, $item['qty'], $item['size'] ?? null]); // <--- تم إضافة الحجم
@@ -129,15 +128,15 @@ if ($action == 'checkout') {
 
         // 4. تفريغ السلة
         $pdo->prepare("DELETE FROM cart WHERE session_id = ?")->execute([$user_session]);
-        
+
         $pdo->commit();
-        
+
         // --- هنا النجاح (داخل try) ---
         echo json_encode(['status' => 'success', 'invoice_code' => $invCode]);
 
     } catch (Exception $e) {
         $pdo->rollBack();
-        
+
         // --- هنا الفشل (داخل catch) ---
         echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
     }
@@ -152,9 +151,9 @@ if ($action == 'update_cart_qty') {
     // 1. جلب معلومات المنتج والكمية الحالية في السلة ومعلومات المخزون
     // نستخدم JOIN لنجلب كمية المنتج الأصلية + كمية السلة الحالية
     $stmt = $pdo->prepare("
-        SELECT c.qty as my_qty, c.product_id, p.quantity as max_qty 
-        FROM cart c 
-        JOIN products p ON c.product_id = p.id 
+        SELECT c.qty as my_qty, c.product_id, p.quantity as max_qty
+        FROM cart c
+        JOIN products p ON c.product_id = p.id
         WHERE c.id = ? AND c.session_id = ?
     ");
     $stmt->execute([$cart_id, $user_session]);
@@ -163,7 +162,7 @@ if ($action == 'update_cart_qty') {
     if ($item) {
         if ($op == 'increase') {
             // --- التحقق من المخزون قبل الزيادة ---
-            
+
             // حساب إجمالي المحجوز في كل السلات لهذا المنتج
             $sumStmt = $pdo->prepare("SELECT SUM(qty) as total_reserved FROM cart WHERE product_id = ?");
             $sumStmt->execute([$item['product_id']]);
@@ -189,7 +188,7 @@ if ($action == 'update_cart_qty') {
                 $pdo->prepare("DELETE FROM cart WHERE id = ?")->execute([$cart_id]);
             }
         }
-        
+
         echo json_encode(['status' => 'success', 'count' => getCartCount($pdo, $user_session)]);
     } else {
         echo json_encode(['status' => 'error', 'message' => 'المنتج غير موجود']);
@@ -211,11 +210,11 @@ if ($action == 'save_invoice_image') {
     $img = str_replace('data:image/png;base64,', '', $img);
     $img = str_replace(' ', '+', $img);
     $data = base64_decode($img);
-    
+
     // توليد اسم فريد للملف
     $fileName = 'inv_' . time() . '_' . rand(1000,9999) . '.png';
     $filePath = 'invoices/' . $fileName;
-    
+
     // حفظ الملف في المجلد
     if (file_put_contents($filePath, $data)) {
         // إرجاع اسم الملف للجافاسكريبت
@@ -228,12 +227,12 @@ if ($action == 'save_invoice_image') {
 // --- 7. إدارة المفضلة (إضافة / حذف) ---
 if ($action == 'toggle_favorite') {
     $pid = $_POST['product_id'];
-    
+
     // فحص هل المنتج موجود في مفضلة هذا المستخدم؟
     $stmt = $pdo->prepare("SELECT id FROM favorites WHERE session_id = ? AND product_id = ?");
     $stmt->execute([$user_session, $pid]);
     $fav = $stmt->fetch();
-    
+
     if ($fav) {
         // موجود -> احذفه
         $pdo->prepare("DELETE FROM favorites WHERE id = ?")->execute([$fav['id']]);

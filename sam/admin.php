@@ -27,7 +27,7 @@ if (!isset($_SESSION['admin_id'])) {
 
 // === تحديد المشرف الرئيسي ===
 // يمكنك تعديل هذا البريد ليكون بريدك الرسمي الذي لا يمكن حذفه
-$mainAdminEmail = 'admin@sam.com'; 
+$mainAdminEmail = 'admin@sam.com';
 // التحقق الآمن لمنع ظهور الخطأ
 $currentEmail = isset($_SESSION['admin_email']) ? $_SESSION['admin_email'] : '';
 $isMainAdmin = ($currentEmail === $mainAdminEmail || $_SESSION['admin_id'] == 1);
@@ -67,15 +67,15 @@ if (isset($_POST['update_product'])) {
 if (isset($_POST['add_admin'])) { $pdo->prepare("INSERT INTO admins (email,password,must_change_password) VALUES (?,?,1)")->execute([$_POST['new_admin_email'],password_hash($_POST['new_admin_pass'], PASSWORD_BCRYPT)]); header("Location: admin.php?tab=admins&t=".time()); exit; }
 
 // حذف مشرف (فقط للمشرف الرئيسي)
-if (isset($_POST['delete_admin']) && $isMainAdmin) { 
-    $delId = $_POST['admin_id_del']; 
+if (isset($_POST['delete_admin']) && $isMainAdmin) {
+    $delId = $_POST['admin_id_del'];
     // جلب بيانات المشرف المراد حذفه للتأكد أنه ليس الرئيسي
     $chkAdm = $pdo->prepare("SELECT email FROM admins WHERE id = ?"); $chkAdm->execute([$delId]); $targetAdm = $chkAdm->fetch();
-    
-    if ($delId != $_SESSION['admin_id'] && $targetAdm['email'] !== $mainAdminEmail) { 
-        $pdo->prepare("DELETE FROM admins WHERE id = ?")->execute([$delId]); 
-    } 
-    header("Location: admin.php?tab=admins&t=".time()); exit; 
+
+    if ($targetAdm && $delId != $_SESSION['admin_id'] && $targetAdm['email'] !== $mainAdminEmail) {
+        $pdo->prepare("DELETE FROM admins WHERE id = ?")->execute([$delId]);
+    }
+    header("Location: admin.php?tab=admins&t=".time()); exit;
 }
 
 // === 4. جلب البيانات ===
@@ -92,10 +92,10 @@ if ($searchQuery) {
     // بحث المنتجات
     $pS = $pdo->prepare("SELECT p.*, c.name as cat_name, (SELECT COALESCE(SUM(qty), 0) FROM cart WHERE product_id = p.id) as total_reserved FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE p.name LIKE ? OR p.admin_note LIKE ?");
     $pS->execute([$term, $term]); $searchProds = $pS->fetchAll(PDO::FETCH_ASSOC);
-    
+
     // بحث الأقسام
     $cS = $pdo->prepare("SELECT * FROM categories WHERE name LIKE ?"); $cS->execute([$term]); $searchCats = $cS->fetchAll(PDO::FETCH_ASSOC);
-    
+
     // بحث الطلبات
     $oS = $pdo->prepare("SELECT o.*, GROUP_CONCAT(CONCAT(oi.product_name, IF(oi.size IS NOT NULL AND oi.size != '', CONCAT(' <span style=\'color:#d00000; font-weight:bold;\'>[', oi.size, ']</span>'), ''), ' <span style=\'color:#666; font-size:0.85em;\'>(x', oi.qty, ')</span>') SEPARATOR '<br>') as items_summary FROM orders o LEFT JOIN order_items oi ON o.id = oi.order_id WHERE o.customer_name LIKE ? OR o.invoice_code LIKE ? GROUP BY o.id ORDER BY o.created_at DESC");
     $oS->execute([$term, $term]); $searchOrds = $oS->fetchAll(PDO::FETCH_ASSOC);
@@ -140,7 +140,7 @@ if ($searchQuery) {
         gap: 10px;
         align-items: center !important;
     }
-    
+
     .container > div:first-child h2 {
         font-size: 1.5rem;
         margin-bottom: 5px;
