@@ -1,0 +1,431 @@
+<?php include 'db.php'; ?>
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجر سام </title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- مكتبة لتصوير الفاتورة -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+    <header>
+        <img class="logo"  src="sam.png" alt="شعار المتجر" style="max-height:70px;"> <!-- ضع صورة باسم logo.png -->
+    </header>
+
+    <div class="marquee-container">
+        <div class="marquee">أهلاً بكم في متجر سام.. تسوق ممتع وعروض مميزة!</div>
+    </div>
+
+    <div class="container">
+        <!-- قسم أحدث المنتجات -->
+        <div class="section-header">
+            <h3>أحدث المنتجات</h3>
+            <button onclick="window.location.href='latest.php'">عرض الكل</button>
+        </div>
+        <div class="products-row">
+            <?php
+            // استعلام ذكي يحسب المحجوز
+            $sqlLatest = "SELECT p.*, 
+                          (SELECT COALESCE(SUM(qty), 0) FROM cart WHERE product_id = p.id) as total_reserved
+                          FROM products p 
+                          WHERE (quantity > 0 OR quantity IS NULL)
+                          ORDER BY created_at DESC LIMIT 10";
+            
+            $stmt = $pdo->query($sqlLatest);
+            while($row = $stmt->fetch(PDO::FETCH_ASSOC)):
+                // الحساب
+                if ($row['quantity'] !== null) {
+                    $realQty = $row['quantity'] - $row['total_reserved'];
+                    if ($realQty <= 0) continue; // تخطي المنتج المنتهي
+                } else {
+                    $realQty = null;
+                }
+                $price = $row['discount_price'] ? $row['discount_price'] : $row['price'];
+            ?>
+            <div class="product-card">
+                <img src="uploads/<?= $row['image'] ?>" alt="<?= $row['name'] ?>">
+                <h4><?= $row['name'] ?></h4>
+                <p class="product-desc"><?= $row['description'] ?? '' ?></p>
+                <div class="price-box">
+                    <?= $row['discount_price'] ? "<span class='old-price'>{$row['price']}</span>" : "" ?> 
+                    <span class="new-price"><?= $price ?> ر.ي</span>
+                </div>
+                
+                <?php if ($realQty !== null): ?>
+                    <p style="font-size:0.9em; color:#555;">المتبقي: <span id="qty_idx_<?= $row['id'] ?>"><?= $realQty ?></span></p>
+                <?php else: ?>
+                    <p style="visibility:hidden;">-</p> 
+                <?php endif; ?>
+                
+                <button class="btn-add" onclick="addToCart(<?= $row['id'] ?>, <?= $realQty !== null ? 'true' : 'false' ?>, 'qty_idx_<?= $row['id'] ?>')">أضف للسلة</button>
+            </div>
+            <?php endwhile; ?>
+        </div>
+
+        <!-- الأقسام (تم إصلاح العدد) -->
+        <?php
+        $cats = $pdo->query("SELECT * FROM categories");
+        while($cat = $cats->fetch(PDO::FETCH_ASSOC)):
+            // فحص هل يوجد منتجات متاحة (غير محجوزة بالكامل)
+            // هذا الفحص تقريبي للعرض، الفحص الدقيق يتم في الحلقة
+            $checkSql = "SELECT COUNT(*) FROM products WHERE category_id = ?";
+            $checkStmt = $pdo->prepare($checkSql);
+            $checkStmt->execute([$cat['id']]);
+            if($checkStmt->fetchColumn() > 0):
+        ?>
+            <div class="section-header">
+                <h3><?= $cat['name'] ?></h3>
+                <button onclick="window.location.href='category.php?id=<?= $cat['id'] ?>'">عرض الكل</button>
+            </div>
+            <div class="products-row">
+                <?php
+                // استعلام القسم مع حساب المحجوز
+                $catSql = "SELECT p.*, 
+                           (SELECT COALESCE(SUM(qty), 0) FROM cart WHERE product_id = p.id) as total_reserved
+                           FROM products p 
+                           WHERE category_id = ? AND (quantity > 0 OR quantity IS NULL)";
+                $cStmt = $pdo->prepare($catSql);
+                $cStmt->execute([$cat['id']]);
+                
+                while($prod = $cStmt->fetch(PDO::FETCH_ASSOC)):
+                    if ($prod['quantity'] !== null) {
+                        $realQty = $prod['quantity'] - $prod['total_reserved'];
+                        if ($realQty <= 0) continue; 
+                    } else {
+                        $realQty = null;
+                    }
+                    $price = $prod['discount_price'] ? $prod['discount_price'] : $prod['price'];
+                ?>
+                <div class="product-card">
+                    <img src="uploads/<?= $prod['image'] ?>" alt="<?= $prod['name'] ?>">
+                    <h4><?= $prod['name'] ?></h4>
+                    <p class="product-desc"><?= $prod['description'] ?? '' ?></p>
+                    <div class="price-box">
+                        <?= $prod['discount_price'] ? "<span class='old-price'>{$prod['price']}</span>" : "" ?> 
+                        <span class="new-price"><?= $price ?> ر.ي</span>
+                    </div>
+
+                    <?php if ($realQty !== null): ?>
+                        <p style="font-size:0.9em; color:#555;">المتبقي: <span id="qty_cat_<?= $prod['id'] ?>"><?= $realQty ?></span></p>
+                    <?php else: ?>
+                        <p style="visibility:hidden;">-</p> 
+                    <?php endif; ?>
+
+                    <button class="btn-add" onclick="addToCart(<?= $prod['id'] ?>, <?= $realQty !== null ? 'true' : 'false' ?>, 'qty_cat_<?= $prod['id'] ?>')">أضف للسلة</button>
+                </div>
+                <?php endwhile; ?>
+            </div>
+        <?php 
+            endif;
+        endwhile; 
+        ?>
+    </div>
+
+    <!-- زر السلة العائم -->
+    <div class="cart-float" onclick="openCart()">
+        🛒 <span class="cart-count" id="cartCount"><?= getCartCount($pdo, $user_session) ?></span>
+    </div>
+
+    <!-- نافذة السلة -->
+    <div id="cartModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('cartModal')">&times;</span>
+            <h2>سلة المشتريات</h2>
+            <div id="cartItems"></div>
+            
+            <hr>
+            <input type="text" id="custName" class="form-input" placeholder=" اسم المستلم ">
+            <input type="text" id="custPhone" class="form-input" placeholder="رقم الهاتف (اختياري)">
+            <button class="btn-add" style="background:#1a2a3a; margin-top:10px;" onclick="checkout()">شراء وإصدار فاتورة</button>
+        </div>
+    </div>
+
+    <!-- نافذة معاينة المنتج -->
+    <div id="previewModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('previewModal')">&times;</span>
+            <div id="previewContent"></div>
+        </div>
+    </div>
+
+    <!-- منطقة الفاتورة المخفية للطباعة -->
+    <div id="invoice-area">
+        <div style="text-align:center;">
+            <img src="sam.png" style="width:100px;">
+            <!-- <h3>فاتورة مشتريات - متجر سام</h3> -->
+        </div>
+        <p>الاسم: <span id="invName"></span></p>
+        <p>التاريخ: <?= date('Y-m-d H:i') ?></p>
+        <table border="1" width="100%" style="border-collapse:collapse; text-align:center;">
+            <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th></tr></thead>
+            <tbody id="invBody"></tbody>
+        </table>
+        <h3 style="text-align:left;">الإجمالي: <span id="invTotal"></span> ر.ي</h3>
+        <p>#ملاحظة : بعد حفظ الفاتورة على جهازك قم بارسالها الى مالك المتجر ليتم تجهيز طلباتك.</p>
+    </div>
+
+<script>
+    let globalCartItems = []; // متغير لتخزين بيانات السلة
+    function addToCart(pid, hasQty) {
+    if (!pid) return;
+
+    // 1. التحقق المبدئي بصرياً (قبل السيرفر)
+    let qtyElem = document.getElementById('qty_display_' + pid);
+    let currentQty = 0;
+    
+    if (hasQty && qtyElem) {
+        currentQty = parseInt(qtyElem.innerText);
+        if (currentQty <= 0) {
+            alert("نفذت الكمية المتاحة!");
+            return;
+        }
+    }
+
+    let formData = new FormData();
+    formData.append('action', 'add_to_cart');
+    formData.append('product_id', pid);
+
+    document.body.style.cursor = 'wait';
+
+    fetch('api.php', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(data => {
+        document.body.style.cursor = 'default';
+        if(data.status === 'success') {
+            // تحديث عداد السلة
+            document.getElementById('cartCount').innerText = data.count;
+            
+            // 2. إنقاص الكمية المعروضة في الشاشة تلقائياً
+            if (hasQty && qtyElem) {
+                let newQty = currentQty - 1;
+                qtyElem.innerText = newQty;
+                
+                // تأثير بصري (وميض سريع) ليلاحظ المستخدم التغيير
+                qtyElem.style.color = "red";
+                setTimeout(() => { qtyElem.style.color = "#555"; }, 500);
+
+                if (newQty === 0) {
+                    alert("لقد أضفت آخر قطعة متوفرة إلى سلتك!");
+                }
+            } else {
+                // للمنتجات بدون كمية (الكمية المفتوحة)
+                 alert('تمت الإضافة للسلة');
+            }
+            
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(err => {
+        document.body.style.cursor = 'default';
+        console.error(err);
+    });
+}
+    function openCart() {
+        document.getElementById('cartModal').style.display = 'block';
+        loadCartItems();
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+function loadCartItems() {
+    let formData = new FormData();
+    formData.append('action', 'get_cart');
+    fetch('api.php', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(items => {
+        // حفظ البيانات في المتغير العام لاستخدامها لاحقاً
+        globalCartItems = items;
+
+        let html = '';
+        let invHtml = '';
+        let total = 0;
+        
+        items.forEach((item, index) => { // لاحظ استخدام index هنا
+            let finalPrice = item.discount_price ? item.discount_price : item.price;
+            total += finalPrice * item.qty;
+            
+            html += `
+            <div style="border-bottom:1px solid #eee; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <!-- عند الضغط نرسل رقم الترتيب (index) فقط -->
+                    <img src="uploads/${item.image}" width="50" style="border-radius:5px; cursor:pointer;" 
+                         onclick="previewProduct(${index})">
+                    <div>
+                        <b>${item.name}</b><br>
+                        <small>السعر: ${finalPrice} ر.ي</small>
+                    </div>
+                </div>
+                
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <button onclick="updateQty(${item.cart_id}, 'decrease')" style="background:#ddd; border:none; padding:5px 10px; cursor:pointer;">-</button>
+                    <span style="font-weight:bold; padding:0 5px;">${item.qty}</span>
+                    <button onclick="updateQty(${item.cart_id}, 'increase')" style="background:#ddd; border:none; padding:5px 10px; cursor:pointer;">+</button>
+                </div>
+
+                <div style="display:flex; gap:5px;">
+                    <!-- زر المعاينة يستخدم الـ index -->
+                    <button onclick="previewProduct(${index})" 
+                            style="background:none; border:none; cursor:pointer; font-size:1.2em;" title="معاينة">👁️</button>
+                    
+                    <button onclick="removeFromCart(${item.cart_id})" 
+                            style="color:red; background:none; border:none; cursor:pointer; font-size:1.2em;" title="حذف">🗑️</button>
+                </div>
+            </div>`;
+            
+            invHtml += `<tr><td>${item.name}</td><td>${finalPrice}</td><td>${item.qty}</td></tr>`;
+        });
+        
+        if (items.length === 0) {
+            html = '<p style="text-align:center; padding:20px;">السلة فارغة</p>';
+        }
+
+        document.getElementById('cartItems').innerHTML = html;
+        document.getElementById('invBody').innerHTML = invHtml;
+        document.getElementById('invTotal').innerText = total;
+    });
+}
+
+// دالة جديدة لتحديث الكمية
+function updateQty(cartId, op) {
+    let fd = new FormData();
+    fd.append('action', 'update_cart_qty');
+    fd.append('cart_id', cartId);
+    fd.append('operation', op);
+    
+    // إضافة مؤشر تحميل صغير (اختياري)
+    document.body.style.cursor = 'wait';
+
+    fetch('api.php', {method:'POST', body:fd})
+    .then(r=>r.json())
+    .then(d=>{
+        document.body.style.cursor = 'default';
+        if (d.status === 'success') {
+            loadCartItems(); // تحديث السلة لإظهار الرقم الجديد
+            document.getElementById('cartCount').innerText = d.count;
+        } else {
+            // هنا تظهر الرسالة للمستخدم "عذراً، لقد وصلت للحد الأقصى..."
+            alert(d.message);
+        }
+    })
+    .catch(e => {
+        document.body.style.cursor = 'default';
+        console.error(e);
+    });
+}
+
+    function removeFromCart(cartId) {
+        let fd = new FormData();
+        fd.append('action', 'remove_from_cart');
+        fd.append('cart_id', cartId);
+        fetch('api.php', {method:'POST', body:fd}).then(r=>r.json()).then(d=>{
+            loadCartItems();
+            document.getElementById('cartCount').innerText = d.count;
+        });
+    }
+
+    function previewProduct(index) {
+    // جلب بيانات المنتج من المتغير العام باستخدام الرقم
+    let item = globalCartItems[index];
+    
+    if (!item) return;
+
+    let finalPrice = item.discount_price ? item.discount_price : item.price;
+    // معالجة الوصف إذا كان فارغاً
+    let descText = item.description ? item.description.replace(/\n/g, "<br>") : "لا يوجد وصف متاح لهذا المنتج.";
+
+    let html = `
+        <div style="text-align:center;">
+            <img src="uploads/${item.image}" style="width:100%; max-height:250px; object-fit:contain; border-radius:8px;">
+            <h3 style="margin:10px 0;">${item.name}</h3>
+            
+            <div style="background:#f9f9f9; padding:15px; border-radius:5px; text-align:right; margin:10px 0; max-height:100px; overflow-y:auto;">
+                <strong>الوصف:</strong><br>
+                <span style="color:#555; font-size:0.9em;">${descText}</span>
+            </div>
+
+            <h2 style="color:#d00000; margin:10px 0;">${finalPrice} ر.ي</h2>
+            
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button onclick="closeModal('previewModal')" style="flex:1; padding:10px; background:#6c757d; color:white; border:none; border-radius:5px; cursor:pointer;">إغلاق</button>
+                <button onclick="removeFromCart(${item.cart_id}); closeModal('previewModal');" style="flex:1; padding:10px; background:#dc3545; color:white; border:none; border-radius:5px; cursor:pointer;">إزالة من السلة 🗑️</button>
+            </div>
+        </div>
+    `;
+    document.getElementById('previewContent').innerHTML = html;
+    document.getElementById('previewModal').style.display = 'block';
+}
+
+    function checkout() {
+        let name = document.getElementById('custName').value.trim();
+        if(name.split(' ').length < 2) { alert('الاسم يجب أن يكون ثنائياً على الأقل'); return; }
+        
+        let fd = new FormData(); 
+        fd.append('action', 'checkout'); 
+        fd.append('name', name);
+
+        fetch('api.php', {method:'POST', body:fd}).then(r=>r.json()).then(d=>{
+            if(d.status==='success'){
+                // تعبئة بيانات الفاتورة
+                document.getElementById('invName').innerText = name;
+                document.getElementById('invoice-area').style.display='block';
+                
+                // التقاط صورة الفاتورة
+                html2canvas(document.getElementById('invoice-area')).then(canvas => {
+                    let link = document.createElement('a');
+                    
+                    // --- التعديل هنا: توليد اسم فريد للفاتورة ---
+                    let date = new Date();
+                    // تنسيق الوقت: السنة-الشهر-اليوم_الساعة-الدقيقة-الثانية
+                    let timestamp = date.getFullYear() + "-" + (date.getMonth()+1) + "-" + date.getDate() + "_" + date.getHours() + "-" + date.getMinutes() + "-" + date.getSeconds();
+                    
+                    // اسم الملف سيصبح مثلاً: invoice_sam_2023-11-30_10-45-12.png
+                    link.download = 'invoice_sam_' + timestamp + '.png';
+                    // ---------------------------------------------
+                    
+                    link.href = canvas.toDataURL();
+                    link.click();
+                    
+                    // إخفاء الفاتورة وتحديث الصفحة
+                    document.getElementById('invoice-area').style.display='none';
+                    window.location.reload();
+                });
+            } else { 
+                alert(d.message); 
+            }
+        });
+    }
+
+    function generateInvoiceImage() {
+        let element = document.getElementById('invoice-area');
+        element.style.display = 'block'; // إظهار مؤقت للتصوير
+        
+        html2canvas(element).then(canvas => {
+            let link = document.createElement('a');
+            link.download = 'invoice.png';
+            link.href = canvas.toDataURL();
+            link.click();
+            element.style.display = 'none';
+            document.getElementById('cartCount').innerText = '0';
+            closeModal('cartModal');
+            window.location.reload();
+        });
+    }
+    // افتح السلة تلقائياً إذا عاد المستخدم من صفحة أخرى وطلب فتحها
+    window.onload = function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('open_cart') === '1') {
+            openCart();
+        // تنظيف الرابط
+            window.history.replaceState({}, document.title, "index.php");
+    }
+};
+</script>
+</body>
+</html>
