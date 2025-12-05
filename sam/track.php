@@ -74,7 +74,6 @@
                     <span class="status-icon"><?= $current['icon'] ?></span>
                     <h3 class="<?= $current['class'] ?>"><?= $current['text'] ?></h3>
                     <hr style="margin:15px 0; border:0; border-top:1px dashed #ddd;">
-                    <p><strong>العميل:</strong> <?= $order['customer_name'] ?></p>
                     <p><strong>تاريخ الطلب:</strong> <?= date('Y-m-d', strtotime($order['created_at'])) ?></p>
                     <p><strong>الإجمالي:</strong> <?= $order['total_amount'] ?> ر.ي</p>
                 </div>

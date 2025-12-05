@@ -21,7 +21,7 @@ if (!isset($_SESSION['admin_id'])) {
             header("Location: admin.php"); exit;
         } else { $error = "بيانات خاطئة"; }
     }
-    echo '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>دخول</title><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet"><style>body{font-family:"Almarai",sans-serif;background:#f4f4f4;height:100vh;display:flex;justify-content:center;align-items:center}form{background:#fff;padding:30px;border-radius:10px;box-shadow:0 4px 10px rgba(0,0,0,0.1);width:90%;max-width:400px;text-align:center}input{width:100%;padding:12px;margin:10px 0;border:1px solid #ddd;border-radius:5px;box-sizing:border-box}button{width:100%;padding:12px;background:#007bff;color:#fff;border:none;border-radius:5px;font-weight:bold}</style></head><body><form method="POST"><h2>دخول المشرف</h2><input type="email" name="email" placeholder="البريد" required><input type="password" name="password" placeholder="كلمة المرور" required><button name="login">دخول</button><p style="color:red">'.($error??'').'</p></form></body></html>';
+    echo '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>دخول</title><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body class="login-page"><form method="POST"><h2>دخول المشرف</h2><input type="email" name="email" placeholder="البريد" required><input type="password" name="password" placeholder="كلمة المرور" required><button name="login">دخول</button><p style="color:red">'.($error??'').'</p></form></body></html>';
     exit;
 }
 
@@ -47,8 +47,34 @@ if (isset($_POST['update_category'])) { $pdo->prepare("UPDATE categories SET nam
 if (isset($_POST['add_product'])) {
     $name=$_POST['name']; $desc=$_POST['description']; $price=$_POST['price']; $qty=$_POST['qty']!==''?$_POST['qty']:null; $disc=!empty($_POST['discount'])?$_POST['discount']:null; $cat=$_POST['category']; $note=$_POST['note']; $sizes=!empty($_POST['sizes'])?$_POST['sizes']:null;
     if ($disc!==null && $disc>=$price) { echo "<script>alert('سعر الخصم خطأ');window.history.back();</script>"; exit; }
-    $imgName=time().'_'.$_FILES['image']['name']; move_uploaded_file($_FILES['image']['tmp_name'],'uploads/'.$imgName);
-    $pdo->prepare("INSERT INTO products (name,description,sizes,category_id,price,discount_price,quantity,image,admin_note) VALUES (?,?,?,?,?,?,?,?,?)")->execute([$name,$desc,$sizes,$cat,$price,$disc,$qty,$imgName,$note]);
+
+    // Image upload security
+    $target_dir = "uploads/";
+    $imageFileType = strtolower(pathinfo($_FILES["image"]["name"],PATHINFO_EXTENSION));
+    $imgName = time().'_'.basename($_FILES["image"]["name"]);
+    $target_file = $target_dir . $imgName;
+
+    // Check if image file is a actual image or fake image
+    $check = getimagesize($_FILES["image"]["tmp_name"]);
+    if($check === false) {
+        echo "<script>alert('الملف المرفق ليس صورة.');window.history.back();</script>";
+        exit;
+    }
+
+    // Allow certain file formats
+    if($imageFileType != "jpg" && $imageFileType != "png" && $imageFileType != "jpeg"
+    && $imageFileType != "gif" ) {
+        echo "<script>alert('عذراً، فقط JPG, JPEG, PNG & GIF مسموح بها.');window.history.back();</script>";
+        exit;
+    }
+
+    if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
+        $pdo->prepare("INSERT INTO products (name,description,sizes,category_id,price,discount_price,quantity,image,admin_note) VALUES (?,?,?,?,?,?,?,?,?)")->execute([$name,$desc,$sizes,$cat,$price,$disc,$qty,$imgName,$note]);
+    } else {
+        echo "<script>alert('عذراً، حدث خطأ أثناء رفع الصورة.');window.history.back();</script>";
+        exit;
+    }
+
     header("Location: admin.php?tab=products&t=".time()); exit;
 }
 if (isset($_POST['delete_product'])) { $pdo->prepare("DELETE FROM products WHERE id = ?")->execute([$_POST['prod_id']]); header("Location: admin.php?tab=products&t=".time()); exit; }
@@ -56,8 +82,32 @@ if (isset($_POST['update_product'])) {
     $id=$_POST['prod_id']; $name=$_POST['name']; $desc=$_POST['description']; $price=$_POST['price']; $qty=$_POST['qty']!==''?$_POST['qty']:null; $disc=!empty($_POST['discount'])?$_POST['discount']:null; $cat=$_POST['category']; $note=$_POST['note']; $sizes=!empty($_POST['sizes'])?$_POST['sizes']:null;
     if ($disc!==null && $disc>=$price) { echo "<script>alert('سعر الخصم خطأ');window.history.back();</script>"; exit; }
     if (!empty($_FILES['image']['name'])) {
-        $imgName=time().'_'.$_FILES['image']['name']; move_uploaded_file($_FILES['image']['tmp_name'],'uploads/'.$imgName);
-        $pdo->prepare("UPDATE products SET name=?,description=?,sizes=?,category_id=?,price=?,discount_price=?,quantity=?,admin_note=?,image=? WHERE id=?")->execute([$name,$desc,$sizes,$cat,$price,$disc,$qty,$note,$imgName,$id]);
+        // Image upload security
+        $target_dir = "uploads/";
+        $imageFileType = strtolower(pathinfo($_FILES["image"]["name"],PATHINFO_EXTENSION));
+        $imgName = time().'_'.basename($_FILES["image"]["name"]);
+        $target_file = $target_dir . $imgName;
+
+        // Check if image file is a actual image or fake image
+        $check = getimagesize($_FILES["image"]["tmp_name"]);
+        if($check === false) {
+            echo "<script>alert('الملف المرفق ليس صورة.');window.history.back();</script>";
+            exit;
+        }
+
+        // Allow certain file formats
+        if($imageFileType != "jpg" && $imageFileType != "png" && $imageFileType != "jpeg"
+        && $imageFileType != "gif" ) {
+            echo "<script>alert('عذراً، فقط JPG, JPEG, PNG & GIF مسموح بها.');window.history.back();</script>";
+            exit;
+        }
+
+        if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
+            $pdo->prepare("UPDATE products SET name=?,description=?,sizes=?,category_id=?,price=?,discount_price=?,quantity=?,admin_note=?,image=? WHERE id=?")->execute([$name,$desc,$sizes,$cat,$price,$disc,$qty,$note,$imgName,$id]);
+        } else {
+            echo "<script>alert('عذراً، حدث خطأ أثناء رفع الصورة.');window.history.back();</script>";
+            exit;
+        }
     } else {
         $pdo->prepare("UPDATE products SET name=?,description=?,sizes=?,category_id=?,price=?,discount_price=?,quantity=?,admin_note=? WHERE id=?")->execute([$name,$desc,$sizes,$cat,$price,$disc,$qty,$note,$id]);
     }
@@ -114,63 +164,7 @@ if ($searchQuery) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>لوحة التحكم</title>
     <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        /* نفس الستايل الممتاز السابق */
-        body { font-family: 'Almarai', sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; color: #333; direction: rtl; }
-        .container { max-width: 1200px; margin: 0 auto; }
-        h1, h2, h3 { margin: 0; color: #1a2a3a; }
-        .tabs-nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; scrollbar-width: none; }
-        .tab-btn { padding: 10px 20px; background: #fff; border: 1px solid #ddd; border-radius: 20px; cursor: pointer; white-space: nowrap; font-family: inherit; font-weight: bold; color: #555; transition: 0.2s; }
-        .tab-btn.active { background: #1a2a3a; color: #fff; border-color: #1a2a3a; }
-        .tab-content { display: none; } .tab-content.active { display: block; }
-        .panel { background: #fff; border-radius: 10px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); margin-bottom: 20px; }
-        .panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; }
-        .btn { padding: 8px 15px; border-radius: 6px; cursor: pointer; border: none; color: #fff; font-family: inherit; font-size: 0.9rem; margin: 2px; }
-        .btn-green { background: #28a745; } .btn-orange { background: #fd7e14; } .btn-red { background: #dc3545; } .btn-blue { background: #007bff; }
-        input, select, textarea { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-family: inherit; font-size: 1rem;}
-        .search-bar { width: 100%; padding: 12px; border: 2px solid #1a2a3a; border-radius: 8px; margin-bottom: 20px; font-size: 1rem; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
-        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; vertical-align: middle; word-wrap: break-word; }
-        th { background: #1a2a3a; color: #fff; }
-        .thumb { width: 50px; height: 50px; border-radius: 5px; object-fit: cover; }
-        @media screen and (max-width: 768px) {
-            /* إصلاح رأس الصفحة في الجوال */
-    .container > div:first-child {
-        flex-direction: column-reverse; /* يعكس الترتيب ليظهر العنوان فوق الزر */
-        gap: 10px;
-        align-items: center !important;
-    }
-
-    .container > div:first-child h2 {
-        font-size: 1.5rem;
-        margin-bottom: 5px;
-    }
-
-    /* جعل زر الخروج وتفريغ السجل أصغر ومناسب للجوال */
-    .btn-red {
-        width: 100%; /* عرض كامل */
-        text-align: center;
-        padding: 10px;
-    }
-            table, thead, tbody, th, td, tr { display: block; }
-            thead tr { position: absolute; top: -9999px; left: -9999px; }
-            tr { background: #fff; margin-bottom: 15px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #e0e0e0; padding: 15px; }
-            td { border: none; border-bottom: 1px dashed #eee; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; text-align: left; font-size: 0.95rem; }
-            td:last-child { border-bottom: none; }
-            td:before { content: attr(data-label); font-weight: bold; color: #777; margin-left: 10px; white-space: nowrap; }
-            td[data-label="المنتجات"], td[data-label="العميل"] { display: block; text-align: right; background-color: #f9f9f9; padding: 10px; border-radius: 8px; margin-top: 5px; line-height: 1.8; }
-            td[data-label="المنتجات"]:before, td[data-label="العميل"]:before { display: block; margin-bottom: 5px; border-bottom: 1px solid #ddd; width: 100%; }
-            td[data-label="صورة"] { justify-content: center; border-bottom: none; } td[data-label="صورة"]:before { display: none; }
-            td[data-label="المنتج"] { display: block; text-align: center; font-size: 1.1rem; } td[data-label="المنتج"]:before { display: none; }
-            td[data-label="تحكم"] { display: flex; gap: 10px; margin-top: 10px; border-top: 1px solid #eee; padding-top: 15px; } td[data-label="تحكم"]:before { display: none; }
-            td[data-label="تحكم"] button, td[data-label="تحكم"] form { flex: 1; width: 100%; } .btn { width: 100%; padding: 10px; font-size: 1rem; }
-            td[data-label="الحالة"] { display: block; text-align: right; } td[data-label="الحالة"] select { width: 100%; margin-top: 5px; padding: 10px; }
-        }
-        .modal { display: none; position: fixed; z-index: 3000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center; }
-        .modal-content { background: #fff; padding: 20px; border-radius: 12px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
-        .close { float: left; font-size: 24px; cursor: pointer; }
-        label { display: block; margin-top: 10px; font-weight: bold; color: #555; }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 

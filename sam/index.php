@@ -30,8 +30,7 @@ if(isset($user_session)) {
             <span class="logo-text-store">STORE</span>
             <span class="logo-text-sam">SAM</span>
         </a>
-        <!-- <img src="sam.png" alt="شعار" style="max-height:50px;"> -->
-        <!-- <h1>متجر سام</h1> -->
+
           <form action="search.php" method="GET" class="search-container">
             <input type="text" name="q" class="search-input" placeholder="ابحث عن منتج..." required>
             <button type="submit" class="search-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16">
@@ -40,9 +39,6 @@ if(isset($user_session)) {
         </form>
     </header>
 
-    <!-- <div class="marquee-container">
-        <div class="marquee">أهلاً بكم في متجر سام.. تسوق ممتع وعروض مميزة!</div>
-    </div> -->
 
     <div class="container">
 
@@ -87,14 +83,14 @@ if(isset($user_session)) {
 
                 <?php if ($realQty !== null): ?>
                     <div class="qty-label">
-                        <!-- لاحظ الـ ID هنا يبدأ بـ qty_idx -->
+
                         متبقي: <span id="qty_idx_<?= $row['id'] ?>"><?= $realQty ?></span>
                     </div>
                 <?php else: ?>
                      <div style="height:20px;"></div>
                 <?php endif; ?>
 
-                <!-- زر الإضافة (يستخدم qty_idx ليتطابق مع الـ ID في الأعلى) -->
+
                 <button class="btn-add" onclick="checkSizeAndAdd(<?= $row['id'] ?>, <?= $realQty !== null ? 'true' : 'false' ?>, 'qty_idx_<?= $row['id'] ?>', '<?= $row['sizes'] ?? '' ?>')">أضف للسلة</button>
             </div>
         <?php endwhile;
@@ -129,8 +125,7 @@ if(isset($user_session)) {
                        WHERE category_id = ? AND (quantity > 0 OR quantity IS NULL)
                        ORDER BY id DESC";
             $cStmt = $pdo->prepare($catSql);
-            // ملاحظة: إذا كان هناك تكرار في الأسماء بـ IDs مختلفة، هذا الاستعلام سيجلب منتجات الـ ID الأول فقط
-            // هذا الحل يخفي التكرار في العرض
+
             $cStmt->execute([$cat['id']]);
 
             while($prod = $cStmt->fetch(PDO::FETCH_ASSOC)):
@@ -186,14 +181,9 @@ if(isset($user_session)) {
         endwhile;
         ?>
 
-    <!-- زر السلة العائم -->
-    <!-- <div class="cart-float" onclick="openCart()">
-        🛒 <span class="cart-count" id="cartCount">= getCartCount($pdo, $user_session) ?></span>
-    </div> -->
-    <!-- زر الأقسام العائم -->
-    <!-- <div class="cats-float" onclick="toggleCatMenu()" title="تصفح الأقسام">
-        ☰
-    </div> -->
+
+
+
 
     <!-- قائمة الأقسام -->
     <div id="catsMenu" class="cats-menu-container">
@@ -356,8 +346,7 @@ if(isset($user_session)) {
                     qtyElem.innerText = currentQty - 1;
                     if (currentQty - 1 === 0) alert("تم حجز آخر قطعة!");
                 }
-                // رسالة تأكيد للمقاس (اختياري)
-                // if(selectedSize) alert('تم إضافة مقاس ' + selectedSize);
+
             } else {
                 alert(data.message);
             }
@@ -369,7 +358,7 @@ if(isset($user_session)) {
     }
 
     // --- 3. تحميل عناصر السلة ---
-    // --- 3. تحميل عناصر السلة (التصميم الجديد) ---
+
     function loadCartItems() {
         let fd = new FormData();
         fd.append('action', 'get_cart');
@@ -474,8 +463,7 @@ if(isset($user_session)) {
         });
     }
 
-    // --- 6. معاينة المنتج (Modal) ---
-    // --- 6. معاينة المنتج (تصميم احترافي) ---
+
     function previewProduct(index) {
         let item = globalCartItems[index];
         if (!item) return;
@@ -560,11 +548,10 @@ if(isset($user_session)) {
                 // --- تعبئة الفاتورة بالبيانات الجديدة ---
                 document.getElementById('invName').innerText = name;
 
-                // سنقوم بإضافة العنوان ورقم الهاتف للفاتورة بإنشاء عناصر HTML لها
-                // تأكد أنك ستضيف هذه العناصر في HTML الفاتورة أدناه (الخطوة 4)
+
                 document.getElementById('invPhone').innerText = phone;
                 document.getElementById('invAddress').innerText = address;
-                // document.getElementById('invId').innerText = d.order_id;
+
                 document.getElementById('invId').innerText = d.invoice_code;
                 document.getElementById('invoice-area').style.display='block';
 
@@ -629,15 +616,14 @@ if(isset($user_session)) {
     // إغلاق القائمة عند الضغط في أي مكان خارجها
      window.addEventListener('click', function(e) {
         let menu = document.getElementById('catsMenu');
-        // نبحث عن أقرب عنصر nav-item تم ضغطه (لأن الأيقونة داخل div)
+
         let clickedNavItem = e.target.closest('.nav-item');
 
-        // التحقق: إذا كانت القائمة مفتوحة
+
         if (menu.style.display === 'block') {
-            // إذا لم نضغط داخل القائمة، ولم نضغط على زر القائمة (الأول في الشريط)
+
             if (!menu.contains(e.target)) {
-                // التأكد أن الضغط لم يكن على أيقونة القائمة نفسها
-                // زر القائمة هو العنصر الأول الذي يستدعي toggleCatMenu
+
                 if (!clickedNavItem || !clickedNavItem.onclick) {
                     menu.style.display = 'none';
                 }
@@ -656,13 +642,13 @@ if(isset($user_session)) {
         .then(data => {
             if (data.status === 'added') {
                 btn.classList.add('active');
-                // تغيير الأيقونة إلى قلب ممتلئ
+
                 icon.classList.remove('fa-regular');
                 icon.classList.add('fa-solid');
                 icon.classList.add('fa-heart');
             } else {
                 btn.classList.remove('active');
-                // تغيير الأيقونة إلى قلب فارغ
+
                 icon.classList.remove('fa-solid');
                 icon.classList.add('fa-regular');
                 icon.classList.add('fa-heart');
@@ -670,25 +656,20 @@ if(isset($user_session)) {
         })
         .catch(e => console.error(e));
     }
-    // --- حل مشكلة تحديث الصفحة عند العودة من الخلف ---
+
     window.addEventListener( "pageshow", function ( event ) {
-      // الـ history.navigationMode deprecated ولكن هذا الفحص يعمل في معظم المتصفحات
-      // للتحقق مما إذا كانت الصفحة مخزنة في الـ Cache
+
       var historyTraversal = event.persisted ||
                              ( typeof window.performance != "undefined" &&
                                   window.performance.navigation.type === 2 );
       if ( historyTraversal ) {
-        // إعادة تحميل الصفحة لجلب حالة المفضلة الجديدة من قاعدة البيانات
+
         window.location.reload();
       }
     });
 </script>
 
-<!-- زر واتساب العائم -->
-<!-- <a href="https://wa.me/967738183179" class="whatsapp-float" target="_blank">
-    <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" width="30" height="30">
-</a> -->
-<!-- حساب عدد المفضلات -->
+
     <?php
     $favCount = 0;
     if(isset($user_session)) {
@@ -698,21 +679,14 @@ if(isset($user_session)) {
     }
     ?>
 
-    <!-- زر المفضلة العائم -->
-    <!-- <a href="favorites.php" class="fav-float" title="مفضلاتي">
-        <i class="fa-solid fa-heart"></i>
-        php if($favCount > 0): ?>
-            <span class="fav-count">= $favCount ?></span>
-        php endif; ?>
-    </a> -->
 
-<!-- نافذة اختيار المقاس -->
+
 <div id="sizeModal" class="modal">
     <div class="modal-content" style="text-align:center; padding-top:30px;">
         <span class="close-modal" onclick="closeModal('sizeModal')">&times;</span>
         <h3>اختر المقاس المطلوب</h3>
         <div id="sizesContainer" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:20px 0;">
-            <!-- سيتم توليد الأزرار هنا بالجافاسكريبت -->
+
         </div>
     </div>
 </div>
